@@ -912,12 +912,41 @@ class MotionCommand(CommandTermBase):
 
     @property
     def object_target_pos_w(self) -> torch.Tensor:
+        # Optional per-env world-frame target override (e.g. dataset collection with
+        # randomized goals). When set, it fully replaces the motion-derived target so
+        # the policy actually observes and pursues the overridden goal.
+        override = getattr(self, "_target_override_w", None)
+        if override is not None:
+            return override
         if self.global_object_target_pos_w is None:
             return torch.zeros(self.num_envs, 3, device=self.device)
         absolute_idx = self._absolute_indices()
         env_origins = self._env.simulator.scene.env_origins
         target = self.global_object_target_pos_w[absolute_idx]
         return target + env_origins
+
+    def set_object_target_override(
+        self, target_pos_w: torch.Tensor | None, env_ids: torch.Tensor | None = None
+    ) -> None:
+        """Override the observed object target (world frame, env_origins included).
+
+        Pass ``target_pos_w=None`` to clear the override entirely. When ``env_ids`` is
+        given, only those envs are updated (the buffer is lazily initialized from the
+        current motion-derived target so untouched envs keep their reference goal).
+        """
+        if target_pos_w is None:
+            self._target_override_w = None
+            return
+        target_pos_w = target_pos_w.to(self.device)
+        if self._target_override_w is None:
+            # Seed from the current motion-derived target so non-overridden envs are
+            # unchanged, then splice in the requested envs.
+            base = self.object_target_pos_w.detach().clone()
+            self._target_override_w = base
+        if env_ids is None:
+            self._target_override_w = target_pos_w.expand(self.num_envs, 3).clone()
+        else:
+            self._target_override_w[env_ids] = target_pos_w
 
     @property
     def object_bbox_corners_local(self) -> torch.Tensor:
@@ -952,6 +981,7 @@ class MotionCommand(CommandTermBase):
         self.time_steps = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         self.motion_ids = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         self.segment_end_steps = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
+        self._target_override_w = None
         self.body_pos_relative_w = torch.zeros(
             self.num_envs, len(self.motion_cfg.body_names_to_track), 3, device=self.device
         )  # type: ignore[arg-type]
