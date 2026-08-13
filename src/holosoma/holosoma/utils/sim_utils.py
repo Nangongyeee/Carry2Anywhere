@@ -7,7 +7,9 @@ shared between eval_agent.py and run_sim.py.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
+from pathlib import Path
 import sys
 import threading
 import time
@@ -28,6 +30,39 @@ from holosoma.utils.rate import RateLimiter
 from holosoma.utils.safe_torch_import import torch
 from holosoma.utils.simulator_config import SimulatorType, get_simulator_type, set_simulator_type
 from holosoma.utils.torch_utils import to_torch
+
+
+def _asset_conversion_directory(root: str | Path, asset_path: str | Path) -> Path:
+    asset = Path(asset_path).expanduser().resolve()
+    identity = hashlib.sha256(str(asset).encode("utf-8")).hexdigest()[:16]
+    return Path(root).expanduser().resolve() / f"{asset.stem}-{identity}"
+
+
+def _configure_isaaclab_asset_conversion_root() -> None:
+    """Redirect IsaacLab's implicit /tmp asset conversion into a writable root."""
+
+    root_text = os.environ.get("HOLOSOMA_ISAACLAB_ASSET_CONVERSION_ROOT")
+    if not root_text:
+        return
+
+    from isaaclab.sim.converters.asset_converter_base import AssetConverterBase  # noqa: PLC0415
+
+    if getattr(AssetConverterBase, "_holosoma_conversion_root_configured", False):
+        return
+
+    root = Path(root_text).expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    original_init = AssetConverterBase.__init__
+
+    def init_with_conversion_root(self, cfg):
+        if cfg.usd_dir is None:
+            cfg = cfg.replace(
+                usd_dir=str(_asset_conversion_directory(root, cfg.asset_path))
+            )
+        original_init(self, cfg)
+
+    AssetConverterBase.__init__ = init_with_conversion_root
+    AssetConverterBase._holosoma_conversion_root_configured = True
 
 
 def setup_simulator_imports(config: ExperimentConfig | RunSimConfig) -> None:
@@ -217,6 +252,7 @@ def setup_simulation_environment(
     simulation_app = None
     if get_simulator_type() == SimulatorType.ISAACSIM:
         simulation_app = setup_isaaclab_launcher(config, device)
+        _configure_isaaclab_asset_conversion_root()
 
     # Set random seed if specified (only for ExperimentConfig)
     if isinstance(config, ExperimentConfig) and config.training.seed is not None:
