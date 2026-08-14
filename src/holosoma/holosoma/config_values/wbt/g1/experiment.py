@@ -14,6 +14,7 @@ from holosoma.config_values import (
     termination,
     terrain,
 )
+from holosoma.managers.observation.terms.v13_goal import MLP_HIDDEN_DIMS
 
 g1_29dof_wbt = ExperimentConfig(
     training=TrainingConfig(
@@ -179,11 +180,55 @@ g1_29dof_wbt_fast_sac_w_object = replace(
     ),
 )
 
+# Matched direct-action baseline for the V13 generalization experiment.
+# 1635 -> 2240 -> 2240 -> 29 contains 8,749,469 deployed mean-network
+# parameters, within 0.43% of the 8,712,045-parameter V13 diffusion actor.
+g1_29dof_wbt_v13_mlp = replace(
+    g1_29dof_wbt_w_object,
+    training=replace(
+        g1_29dof_wbt_w_object.training,
+        project="CarryGoalGeneralizationV13",
+        name="g1_29dof_wbt_v13_mlp",
+    ),
+    observation=observation.g1_29dof_wbt_observation_distill_v13_goal,
+    algo=replace(
+        g1_29dof_wbt_w_object.algo,
+        config=replace(
+            g1_29dof_wbt_w_object.algo.config,
+            use_symmetry=False,
+            actor_learning_rate=1.0e-4,
+            critic_learning_rate=1.0e-4,
+            min_actor_learning_rate=1.0e-4,
+            min_critic_learning_rate=1.0e-4,
+            module_dict=replace(
+                g1_29dof_wbt_w_object.algo.config.module_dict,
+                actor=replace(
+                    g1_29dof_wbt_w_object.algo.config.module_dict.actor,
+                    layer_config=replace(
+                        g1_29dof_wbt_w_object.algo.config.module_dict.actor.layer_config,
+                        hidden_dims=list(MLP_HIDDEN_DIMS),
+                    ),
+                ),
+            ),
+            distill=replace(
+                g1_29dof_wbt_w_object.algo.config.distill,
+                enabled=True,
+                dagger_only=True,
+                dagger_anneal=False,
+                dagger_coefficient=1.0,
+                teacher_obs_keys=["teacher_obs"],
+                teacher_hidden_dims=[512, 256, 128],
+            ),
+        ),
+    ),
+)
+
 __all__ = [
     "g1_29dof_wbt",
     "g1_29dof_wbt_fast_sac",
     "g1_29dof_wbt_fast_sac_w_object",
     "g1_29dof_wbt_w_object",
+    "g1_29dof_wbt_v13_mlp",
 ]
 
 """

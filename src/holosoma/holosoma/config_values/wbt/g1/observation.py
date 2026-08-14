@@ -254,6 +254,24 @@ teacher_obs_full = ObsGroupCfg(
     terms=actor_obs_w_object_terms.copy(),
 )
 
+# V13 matched MLP input.  One stateful term owns the exact t-15..t-1 history
+# lifecycle, so the generic group-level history remains disabled.
+student_actor_obs_v13_goal = ObsGroupCfg(
+    concatenate=True,
+    enable_noise=False,
+    history_length=1,
+    terms={
+        "v13_goal_condition": ObsTermCfg(
+            func=(
+                "holosoma.managers.observation.terms.v13_goal:"
+                "V13GoalCondition"
+            ),
+            scale=1.0,
+            noise=0.0,
+        ),
+    },
+)
+
 g1_29dof_wbt_observation = ObservationManagerCfg(
     groups={
         "actor_obs": actor_obs_shared,
@@ -302,10 +320,19 @@ g1_29dof_wbt_observation_distill_no_motion_h50 = ObservationManagerCfg(
     },
 )
 
+g1_29dof_wbt_observation_distill_v13_goal = ObservationManagerCfg(
+    groups={
+        "actor_obs": student_actor_obs_v13_goal,
+        "critic_obs": student_actor_obs_v13_goal,
+        "teacher_obs": teacher_obs_full,
+    },
+)
+
 __all__ = [
     "g1_29dof_wbt_observation",
     "g1_29dof_wbt_observation_w_object",
     "g1_29dof_wbt_observation_distill",
     "g1_29dof_wbt_observation_distill_no_motion_h4",
     "g1_29dof_wbt_observation_distill_no_motion_h50",
+    "g1_29dof_wbt_observation_distill_v13_goal",
 ]

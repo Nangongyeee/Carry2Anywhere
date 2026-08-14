@@ -143,6 +143,45 @@ Notes on the distillation flags:
   in pure-BC mode: the actor's `noise_std` and the adaptive LR scheduler are
   both downstream of the PPO update, which we have masked out here.
 
+### V13 matched goal-conditioned MLP baseline
+
+The `diffusion-prior-v13-support` branch adds
+`exp:g1-29dof-wbt-v13-mlp` for the DiT-MPC V13 generalization study.  Its
+deployment input is ordered exactly as the diffusion condition:
+
+```text
+current_context[105] + proprio_history[15,93] + object_history[15,9]
+= 1,635 values
+```
+
+There is no motion/reference, phase, world root position, absolute yaw or base
+linear velocity.  History is strictly `t-15..t-1`, with reset padding equal to
+the first measured frame.  The actor `1635 -> 2240 -> 2240 -> 29` has 8,749,469
+trainable mean-network parameters, only +0.43% versus the deployed V13
+diffusion actor's 8,712,045.
+
+The preset keeps the original frozen teacher widths when loading the teacher:
+
+```bash
+python src/holosoma/holosoma/train_agent.py \
+  exp:g1-29dof-wbt-v13-mlp \
+  --algo.config.distill.teacher_checkpoint=checkpoints/Teacher/model_177999.pt \
+  --command.setup_terms.motion_command.params.motion_config.motion_dir=src/holosoma/holosoma/motions \
+  --command.setup_terms.motion_command.params.motion_config.motion_glob="*_w_obj.npz"
+```
+
+Before a matched baseline run, verify the two repositories on a real teacher
+episode:
+
+```bash
+python scripts/verify_v13_condition_parity.py \
+  --episode /path/to/teacher_collection/episodes/episode_000000.npz \
+  --dit-mpc-root /path/to/DiT-MPC
+```
+
+The parity check covers every 1,635D sample and its H0 teacher-action label;
+it is not a self-generated synthetic round trip.
+
 ### 3. Visualize a checkpoint (teacher or student)
 
 Single env, GUI window with a tracking camera:
@@ -328,6 +367,24 @@ python src/holosoma/holosoma/train_agent.py \
 - `init_noise_std=0.3` 和 `min_*_learning_rate=1e-4` 在纯 BC 模式下是必须的：
   actor 的 `noise_std` 和自适应 LR 调度器都依赖 PPO 更新，而我们这里把
   PPO 屏蔽掉了。
+
+### V13 参数匹配的 goal-conditioned MLP baseline
+
+`diffusion-prior-v13-support` 分支增加了
+`exp:g1-29dof-wbt-v13-mlp`。它与 DiT-MPC V13 使用完全相同的信息和排列：
+`current_context[105] + proprio_history[15,93] + object_history[15,9]`，
+展平后是 1,635D。输入不含 reference/motion、phase、world root
+position、absolute yaw 或 base linear velocity；历史严格是 `t-15..t-1`。
+
+MLP 结构为 `1635 -> 2240 -> 2240 -> 29`，mean network 有 8,749,469
+个可训参数，与 V13 diffusion actor 的 8,712,045 相差 `+0.43%`。
+真实 teacher episode 的跨仓库逐 tensor 差分检查入口是：
+
+```bash
+python scripts/verify_v13_condition_parity.py \
+  --episode /path/to/teacher_collection/episodes/episode_000000.npz \
+  --dit-mpc-root /path/to/DiT-MPC
+```
 
 ### 3. 可视化 checkpoint（教师或学生）
 

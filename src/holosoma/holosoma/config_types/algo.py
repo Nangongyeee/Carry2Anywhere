@@ -111,6 +111,8 @@ class DistillConfig:
     enabled: bool = False
     teacher_checkpoint: str | None = None
     teacher_obs_keys: List[str] = field(default_factory=lambda: ["teacher_obs"])
+    teacher_hidden_dims: List[int] | None = None
+    """Optional frozen-teacher MLP widths when student architecture differs."""
     dagger_only: bool = True
     dagger_anneal: bool = False
     dagger_coefficient: float | None = None

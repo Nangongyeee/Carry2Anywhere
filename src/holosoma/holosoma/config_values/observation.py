@@ -8,6 +8,7 @@ from holosoma.config_values.wbt.g1.observation import (
     g1_29dof_wbt_observation_distill,
     g1_29dof_wbt_observation_distill_no_motion_h4,
     g1_29dof_wbt_observation_distill_no_motion_h50,
+    g1_29dof_wbt_observation_distill_v13_goal,
 )
 
 none = None
@@ -21,4 +22,5 @@ DEFAULTS = {
     "g1_29dof_wbt_observation_distill": g1_29dof_wbt_observation_distill,
     "g1_29dof_wbt_observation_distill_no_motion_h4": g1_29dof_wbt_observation_distill_no_motion_h4,
     "g1_29dof_wbt_observation_distill_no_motion_h50": g1_29dof_wbt_observation_distill_no_motion_h50,
+    "g1_29dof_wbt_observation_distill_v13_goal": g1_29dof_wbt_observation_distill_v13_goal,
 }

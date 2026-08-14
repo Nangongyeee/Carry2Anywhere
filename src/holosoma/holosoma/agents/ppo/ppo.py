@@ -261,7 +261,18 @@ class PPO(BaseAlgo):
             if key not in self.algo_obs_dim_dict:
                 raise ValueError(f"Unknown teacher obs key: {key}")
 
-        teacher_actor_cfg = dataclasses.replace(self.config.module_dict.actor, input_dim=distill_cfg.teacher_obs_keys)
+        teacher_actor_cfg = dataclasses.replace(
+            self.config.module_dict.actor,
+            input_dim=distill_cfg.teacher_obs_keys,
+        )
+        if distill_cfg.teacher_hidden_dims is not None:
+            teacher_actor_cfg = dataclasses.replace(
+                teacher_actor_cfg,
+                layer_config=dataclasses.replace(
+                    teacher_actor_cfg.layer_config,
+                    hidden_dims=list(distill_cfg.teacher_hidden_dims),
+                ),
+            )
         self.teacher_actor = setup_ppo_actor_module(
             obs_dim_dict=self.algo_obs_dim_dict,
             module_config=teacher_actor_cfg,
